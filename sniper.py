@@ -131,7 +131,7 @@ def match_entry(entry: dict, title: str, price: int | None) -> bool:
         # "za racunar" is fine for RAM; reject whole PCs/laptops/servers instead
         if re.search(r"ryzen|intel|\bi[3579]\b|\bi[3579]-|xeon|gtx|rtx|\brx\s?\d|ssd|hdd|"
                      r"procesor|matičn|maticn|gaming pc|rdimm|\becc\b|server|reg\b|"
-                     r"m393a|mta18|pc4-\d+p\b", t, re.I):
+                     r"m393a|mta18|pc4-\d+p\b|notebook|lap\s?top|macbook|imac|mac mini|mini pc|\bnb\b|so\s?dimm|260\s?pin|204\s?pin|ddr4l|rbr\d+#|\b1\.2v\b.*\bso", t, re.I):
             return False
     elif re.search(COMMON_EXCLUDE, t, re.I) and entry["kind"] != "ps5":
         return False
