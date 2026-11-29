@@ -30,7 +30,7 @@ CATEGORY_BY_KIND = {
     "ps5": 292,   # Gaming > Konzole
 }
 SEEN_FILE = Path(__file__).resolve().parent / "hardware_seen.json"
-WATCH_VERSION = 2            # bump after changing queries/filters -> silent re-seed, no alert flood
+WATCH_VERSION = 3            # bump after changing queries/filters -> silent re-seed, no alert flood
 PAGES_PER_QUERY = 2          # 2 x 50 newest results per query
 ALLOW_NO_PRICE = True        # alert on "cijena na upit" (price 0) listings too
 PRICE_DROP_PCT = 10          # re-alert if a seen listing drops by this much
@@ -58,25 +58,25 @@ BROKEN_RE = re.compile(
 # max_price (BAM, alert threshold), great_price (BAM, flagged as "SNIPE"), min_price
 WATCHLIST = [
     # ── GPUs (upgrade path from RX 5700 XT) ──────────────────────────────
-    dict(name="RX 6800 XT", queries=["6800 xt", "6800xt", "rx6800xt"],
+    dict(name="RX 6800 XT", queries=["6800 xt", "6800xt", "rx 6800 xt", "rx6800xt"],
          include=[r"6800xt"], max_price=900, great_price=700, min_price=150, kind="gpu"),
-    dict(name="RX 6900 XT", queries=["6900 xt", "6900xt"],
+    dict(name="RX 6900 XT", queries=["6900 xt", "6900xt", "rx 6900 xt", "rx6900xt"],
          include=[r"6900xt"], max_price=1000, great_price=800, min_price=150, kind="gpu"),
-    dict(name="RX 6950 XT", queries=["6950 xt", "6950xt"],
+    dict(name="RX 6950 XT", queries=["6950 xt", "6950xt", "rx 6950 xt", "rx6950xt"],
          include=[r"6950xt"], max_price=1100, great_price=900, min_price=150, kind="gpu"),
-    dict(name="RX 6800", queries=["6800"],
+    dict(name="RX 6800", queries=["6800", "rx 6800", "rx6800"],
          include=[r"6800(?!xt)"], max_price=750, great_price=600, min_price=150, kind="gpu"),
-    dict(name="RX 6700 XT", queries=["6700 xt", "6700xt"],
+    dict(name="RX 6700 XT", queries=["6700 xt", "6700xt", "rx 6700 xt", "rx6700xt"],
          include=[r"6700xt"], max_price=600, great_price=480, min_price=100, kind="gpu"),
-    dict(name="RX 7800 XT", queries=["7800 xt", "7800xt"],
+    dict(name="RX 7800 XT", queries=["7800 xt", "7800xt", "rx 7800 xt", "rx7800xt"],
          include=[r"7800xt"], max_price=1100, great_price=900, min_price=200, kind="gpu"),
-    dict(name="RTX 3080", queries=["3080"],
+    dict(name="RTX 3080", queries=["3080", "rtx 3080", "rtx3080"],
          include=[r"3080(?!ti)"], max_price=850, great_price=650, min_price=150, kind="gpu"),
-    dict(name="RTX 3080 Ti", queries=["3080 ti", "3080ti"],
+    dict(name="RTX 3080 Ti", queries=["3080 ti", "3080ti", "rtx 3080 ti", "rtx3080ti"],
          include=[r"3080ti"], max_price=1000, great_price=800, min_price=150, kind="gpu"),
-    dict(name="RTX 3070 Ti", queries=["3070 ti", "3070ti"],
+    dict(name="RTX 3070 Ti", queries=["3070 ti", "3070ti", "rtx 3070 ti", "rtx3070ti"],
          include=[r"3070ti"], max_price=700, great_price=550, min_price=150, kind="gpu"),
-    dict(name="RTX 4070", queries=["4070"],
+    dict(name="RTX 4070", queries=["4070", "rtx 4070", "rtx4070"],
          include=[r"4070(?!ti|s)"], exclude=r"laptop|notebook", max_price=1200, great_price=1000, min_price=300, kind="gpu"),
 
     # ── AM4 CPUs ─────────────────────────────────────────────────────────
