@@ -22,13 +22,24 @@ def rprint(msg: str) -> None:
     print(re.sub(r"\[/?[a-z]+\]", "", msg), flush=True)
 
 BASE_API = "https://api.olx.ba"
+# OLX category IDs (api.olx.ba/categories): every search is restricted to one of these
+CATEGORY_BY_KIND = {
+    "gpu": 154,   # Kompjuteri > Kompjuterska oprema > Grafičke kartice
+    "cpu": 167,   # ... > Procesori
+    "ram": 161,   # ... > Memorije (RAM)
+    "ps5": 292,   # Gaming > Konzole
+}
 SEEN_FILE = Path(__file__).resolve().parent / "hardware_seen.json"
+WATCH_VERSION = 2            # bump after changing queries/filters -> silent re-seed, no alert flood
 PAGES_PER_QUERY = 2          # 2 x 50 newest results per query
 ALLOW_NO_PRICE = True        # alert on "cijena na upit" (price 0) listings too
 PRICE_DROP_PCT = 10          # re-alert if a seen listing drops by this much
 SKIP_PRICE_ABOVE = 1_000_000  # placeholder prices like 9999999
 
-# Whole machines / laptops / parts we never want when hunting a single component
+# Wanted-to-buy ads are not for sale
+WANTED_RE = r"\b(trazim|tražim|kupujem|otkup|otkupljujem)\b"
+
+# (legacy, unused now that searches are category-restricted) whole machines / laptops / parts we never want when hunting a single component
 COMMON_EXCLUDE = (
     r"\b(pc|komplet|racunar|računar|laptop|notebook|desktop|konfiguracija|"
     r"gaming\s?pc|bundle|paket|kuciste|kućište|maticna|matična|ploca|ploča|"
@@ -47,42 +58,42 @@ BROKEN_RE = re.compile(
 # max_price (BAM, alert threshold), great_price (BAM, flagged as "SNIPE"), min_price
 WATCHLIST = [
     # ── GPUs (upgrade path from RX 5700 XT) ──────────────────────────────
-    dict(name="RX 6800 XT", queries=["rx 6800 xt", "rx6800xt", "6800xt"],
+    dict(name="RX 6800 XT", queries=["6800 xt", "6800xt", "rx6800xt"],
          include=[r"6800xt"], max_price=900, great_price=700, min_price=150, kind="gpu"),
-    dict(name="RX 6900 XT", queries=["rx 6900 xt", "6900xt"],
+    dict(name="RX 6900 XT", queries=["6900 xt", "6900xt"],
          include=[r"6900xt"], max_price=1000, great_price=800, min_price=150, kind="gpu"),
-    dict(name="RX 6950 XT", queries=["rx 6950 xt", "6950xt"],
+    dict(name="RX 6950 XT", queries=["6950 xt", "6950xt"],
          include=[r"6950xt"], max_price=1100, great_price=900, min_price=150, kind="gpu"),
-    dict(name="RX 6800", queries=["rx 6800", "rx6800"],
+    dict(name="RX 6800", queries=["6800"],
          include=[r"6800(?!xt)"], max_price=750, great_price=600, min_price=150, kind="gpu"),
-    dict(name="RX 6700 XT", queries=["rx 6700 xt", "6700xt"],
+    dict(name="RX 6700 XT", queries=["6700 xt", "6700xt"],
          include=[r"6700xt"], max_price=600, great_price=480, min_price=100, kind="gpu"),
-    dict(name="RX 7800 XT", queries=["rx 7800 xt", "7800xt"],
+    dict(name="RX 7800 XT", queries=["7800 xt", "7800xt"],
          include=[r"7800xt"], max_price=1100, great_price=900, min_price=200, kind="gpu"),
-    dict(name="RTX 3080", queries=["rtx 3080"],
-         include=[r"(rtx|geforce|gtx)3080(?!ti)"], max_price=850, great_price=650, min_price=150, kind="gpu"),
-    dict(name="RTX 3080 Ti", queries=["rtx 3080 ti", "3080ti"],
+    dict(name="RTX 3080", queries=["3080"],
+         include=[r"3080(?!ti)"], max_price=850, great_price=650, min_price=150, kind="gpu"),
+    dict(name="RTX 3080 Ti", queries=["3080 ti", "3080ti"],
          include=[r"3080ti"], max_price=1000, great_price=800, min_price=150, kind="gpu"),
-    dict(name="RTX 3070 Ti", queries=["rtx 3070 ti", "3070ti"],
+    dict(name="RTX 3070 Ti", queries=["3070 ti", "3070ti"],
          include=[r"3070ti"], max_price=700, great_price=550, min_price=150, kind="gpu"),
-    dict(name="RTX 4070", queries=["rtx 4070"],
-         include=[r"(rtx|geforce)4070(?!ti|s)"], exclude=r"msi alpha|laptop|17\b|15\b", max_price=1200, great_price=1000, min_price=300, kind="gpu"),
+    dict(name="RTX 4070", queries=["4070"],
+         include=[r"4070(?!ti|s)"], exclude=r"laptop|notebook", max_price=1200, great_price=1000, min_price=300, kind="gpu"),
 
     # ── AM4 CPUs ─────────────────────────────────────────────────────────
-    dict(name="Ryzen 7 5800X3D", queries=["5800x3d"],
+    dict(name="Ryzen 7 5800X3D", queries=["5800x3d", "5800 x3d"],
          include=[r"5800x3d"], max_price=500, great_price=380, min_price=100, kind="cpu"),
-    dict(name="Ryzen 7 5700X3D", queries=["5700x3d"],
+    dict(name="Ryzen 7 5700X3D", queries=["5700x3d", "5700 x3d"],
          include=[r"5700x3d"], max_price=420, great_price=330, min_price=100, kind="cpu"),
     # Only X3D chips are a worthwhile upgrade from a 5600 (gaming); the rest is <10% gain.
 
     # ── PS5 (any edition except Pro; broken OK) ──────────────────────────
     dict(name="PS5",
-         queries=["ps5 konzola", "playstation 5 konzola", "ps5 slim", "ps5 digital", "ps5 neispravan"],
+         queries=["ps5", "playstation 5", "ps5 neispravan"],
          include=[r"ps5", r"playstation5"],
          # must look like a console, not a game/accessory/service ad
          require=r"konzol|console|slim|digital|disc|825|1tb|2tb|sony|neispravn|kvar|ne radi|"
                  r"dijelov|defekt|ne pali",
-         exclude=r"\bpro\b|ps5pro|dualsense|gamepad|poklopac|kabel|torba|naljepnica|iznajmljivanje|"
+         exclude=r"\bpro\b|ps5pro|portal|dualsense|gamepad|poklopac|kabel|torba|naljepnica|iznajmljivanje|"
                  r"\brent\b|igrica|\bigra\b|igre\b|slusalice|slušalice|stalak|punjac|punjač|maska|futrola|"
                  r"kamera|pulse|\bvr2?\b|ssd|nvme|servis|popravk|cipovan|čipovan|jailbreak|psn|plus|"
                  r"gift|nadopuna|dijagnostik|otkup|kupujem|trazim|tražim|za ps5|disk za|"
@@ -92,17 +103,17 @@ WATCHLIST = [
          allow_no_price=False, kind="ps5"),
 
     # ── DDR4 desktop RAM (AM4) ───────────────────────────────────────────
-    dict(name="DDR4 8GB", queries=["ram memorija ddr4 8gb", "ram ddr4 8gb za racunar"], pages=3,
+    dict(name="DDR4 8GB", queries=["ddr4 8gb", "ddr4 8 gb"], pages=3,
          include=[r"ddr4|pc4"], capacity=8,
          exclude=r"sodimm|so-dimm|so dimm|laptop|ddr3|ddr5|\b2\s?x\s?8|\b4\s?x\s?8",
          max_price=60, great_price=35, min_price=5, kind="ram"),
     dict(name="DDR4 16GB",
-         queries=["ram memorija ddr4 16gb", "ram ddr4 16gb za racunar", "ddr4 2x8gb", "ram 16gb 3200"],
+         queries=["ddr4 16gb", "ddr4 16 gb", "ddr4 2x8gb", "ddr4 2x8 gb"],
          pages=3, include=[r"ddr4|pc4"], capacity=16,
          exclude=r"sodimm|so-dimm|so dimm|laptop|ddr3|ddr5|\b2\s?x\s?16|\b4\s?x\s?8",
          # used desktop kits run ~140-250 KM, new ~330-440 KM
          max_price=220, great_price=110, min_price=30, kind="ram"),
-    dict(name="DDR4 32GB", queries=["ram memorija ddr4 32gb", "ddr4 2x16gb"], pages=3,
+    dict(name="DDR4 32GB", queries=["ddr4 32gb", "ddr4 32 gb", "ddr4 2x16gb"], pages=3,
          include=[r"ddr4|pc4"], capacity=32,
          exclude=r"sodimm|so-dimm|so dimm|laptop|ddr3|ddr5|\b2\s?x\s?32|\b4\s?x\s?16",
          max_price=260, great_price=180, min_price=20, kind="ram"),
@@ -133,10 +144,12 @@ def match_entry(entry: dict, title: str, price: int | None) -> bool:
                      r"procesor|matičn|maticn|gaming pc|rdimm|\becc\b|server|reg\b|"
                      r"m393a|mta18|pc4-\d+p\b|notebook|lap\s?top|macbook|imac|mac mini|mini pc|\bnb\b|so\s?dimm|260\s?pin|204\s?pin|ddr4l|rbr\d+#|\b1\.2v\b.*\bso", t, re.I):
             return False
-    elif re.search(COMMON_EXCLUDE, t, re.I) and entry["kind"] != "ps5":
+    elif re.search(WANTED_RE, t, re.I):
         return False
     if entry.get("exclude") and re.search(entry["exclude"], t, re.I):
         return False
+    if entry["kind"] == "gpu" and len(set(re.findall(r"(?<!\d)[2-7]\d{3}(?!\d)", t))) >= 3:
+        return False  # spam title listing many cards
     if entry["kind"] == "cpu" and re.search(
             r"\b(rx|rtx|gtx)\b|/|\+|combo|a520|b450|b550|x570|ddr4", t, re.I):
         return False  # prebuilt / bundle, not a loose CPU
@@ -176,12 +189,14 @@ class HardwareWatcher:
         if not SEEN_FILE.exists():
             return None
         try:
-            return json.loads(SEEN_FILE.read_text(encoding="utf-8"))
+            data = json.loads(SEEN_FILE.read_text(encoding="utf-8"))
+            return data if data.get("_v") == WATCH_VERSION else None
         except Exception:
             return None
 
     @staticmethod
     def _save_seen(seen: dict) -> None:
+        seen["_v"] = WATCH_VERSION
         SEEN_FILE.write_text(json.dumps(seen), encoding="utf-8")
 
     # ── fetch ────────────────────────────────────────────────────────────
@@ -200,12 +215,12 @@ class HardwareWatcher:
         rprint(f"[yellow][Hardware] rate-limited, skipped '{params.get('q')}'[/yellow]")
         return None
 
-    def _search(self, q: str, pages: int = PAGES_PER_QUERY) -> list[dict]:
+    def _search(self, q: str, category_id: int, pages: int = PAGES_PER_QUERY) -> list[dict]:
         out = []
         for page in range(1, pages + 1):
             data = self._get_with_retry(
                 f"{BASE_API}/search",
-                {"q": q, "page": page, "per_page": 50, "sort": "newest"})
+                {"q": q, "category_id": category_id, "page": page, "per_page": 50, "sort": "newest"})
             if not isinstance(data, dict):
                 break
             items = data.get("data", [])
@@ -222,7 +237,7 @@ class HardwareWatcher:
             for q in entry["queries"]:
                 # steady state: page 1 only (sorted newest, <50 new per cycle); deep on seeding
                 pages = entry.get("pages", PAGES_PER_QUERY) if deep else 1
-                for item in self._search(q, pages):
+                for item in self._search(q, CATEGORY_BY_KIND[entry["kind"]], pages):
                     # used only for GPU / CPU / PS5 (OLX 'state' field: new | used | none)
                     if entry["kind"] in ("gpu", "cpu", "ps5", "ram") and item.get("state") == "new":
                         continue
